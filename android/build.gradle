@@ -1,0 +1,5 @@
+plugins {
+    id 'com.android.application' version '8.13.0' apply false
+    // Runs the Python code (gallery-dl, yt-dlp, the local server) on Android.
+    id 'com.chaquo.python' version '17.2.0' apply false
+}

@@ -1,0 +1,5 @@
+# The app calls gallery-dl's TikTok extractor internals (posts(),
+# _extract_video_urls, ...), so upgrade gallery-dl deliberately and retest.
+gallery-dl==1.32.21
+yt-dlp==2026.10.26
+Flask==3.1.3

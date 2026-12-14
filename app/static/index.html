@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Media Downloader</title>
+<link rel="icon" href="/static/icon.png">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<header class="top">
+  <form id="scan-form" class="scan" autocomplete="off">
+    <select id="platform" title="Platform (pick one to look up a username)">
+      <option value="auto">Link</option>
+      <option value="tiktok">TikTok</option>
+      <option value="twitter">X</option>
+      <option value="instagram">Instagram</option>
+      <option value="imgur">Imgur</option>
+    </select>
+    <select id="section" title="Part of the Instagram profile to list" hidden>
+      <option value="posts">Posts</option>
+      <option value="reels">Reels</option>
+      <option value="highlights">Highlights</option>
+      <option value="stories">Stories</option>
+      <option value="tagged">Tagged</option>
+    </select>
+    <input id="url" type="text" required>
+    <button id="scan-btn" type="submit" class="primary">Scan</button>
+    <button id="open-settings" type="button" title="Log in with cookies">Accounts</button>
+    <button id="open-updates" type="button" title="Update gallery-dl and yt-dlp">Updates<span id="updates-dot" class="dot" hidden></span></button>
+    <button id="quit-app" type="button" title="Stop the app" hidden>Quit</button>
+  </form>
+  <div id="status" class="status" hidden>
+    <span id="spinner" class="spinner"></span>
+    <span id="status-text"></span>
+    <button id="stop-scan" type="button" class="link">Stop</button>
+  </div>
+  <form id="password-form" class="password" autocomplete="off" hidden>
+    <input id="password" type="password" placeholder="Folder password" spellcheck="false">
+    <button id="unlock" type="submit" class="primary">Unlock</button>
+  </form>
+</header>
+
+<div id="banner" class="banner" hidden>
+  <span id="banner-text"></span>
+  <button id="banner-get" type="button" class="primary">Download</button>
+  <button id="banner-close" type="button" class="link" aria-label="Dismiss">✕</button>
+</div>
+
+<main>
+  <section id="empty" class="empty">
+    <h1>Media Downloader</h1>
+    <p>Paste a link above and press <b>Scan</b>.</p>
+    <ul>
+      <li><b>Profile</b> (e.g. <code>https://www.tiktok.com/@username</code>): every post is listed newest first, then pick what to download.</li>
+      <li><b>Single post</b>: a video is ready to download right away; a photo post lets you pick individual photos.</li>
+      <li class="android-only">Or use <b>Share</b> in TikTok, X or your browser and choose Media Downloader.</li>
+      <li>Pick a platform in the dropdown to look up a <b>username</b> (TikTok, X, Instagram, Imgur), or keep <b>Link</b> and paste any link gallery-dl supports.</li>
+      <li>X and Instagram need a login: set one up under <b>Accounts</b>.</li>
+    </ul>
+  </section>
+
+  <section id="result" hidden>
+    <div id="profile" class="profile" hidden>
+      <img id="p-avatar" alt="">
+      <div>
+        <a id="p-user" class="p-user" target="_blank" rel="noreferrer"></a>
+        <div id="p-name" class="muted"></div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+    <div class="toolbar-row">
+      <div class="kinds" id="kinds">
+        <label data-kind="video"><input type="checkbox" checked> Videos <span class="n"></span></label>
+        <label data-kind="image"><input type="checkbox" checked> Photos <span class="n"></span></label>
+        <label data-kind="audio"><input type="checkbox" checked> Music <span class="n"></span></label>
+        <label data-kind="avatar"><input type="checkbox" checked> Profile picture</label>
+      </div>
+      <label class="select-all"><input type="checkbox" id="select-all"> Select all
+        <span id="summary" class="muted summary"></span></label>
+    </div>
+    <div class="toolbar-row">
+      <div class="dest-field">
+        <input id="dest" class="dest" title="Download folder" spellcheck="false">
+        <button id="choose-dest" type="button" class="dest-pick" title="Choose folder">…</button>
+      </div>
+      <label class="select-all" title="Save into <folder>/<platform>/<username>/ instead of straight into the folder">
+        <input type="checkbox" id="subfolders" checked>
+        <span id="subfolders-text">Subfolder per account</span></label>
+      <label class="select-all" title="Add the first 60 characters of the caption to each file name">
+        <input type="checkbox" id="caption" checked> Caption in file name</label>
+    </div>
+    <button id="download" type="button" class="primary download" disabled>Download</button>
+  </div>
+    <p id="hint" class="hint muted"></p>
+    <nav id="crumbs" class="crumbs" hidden></nav>
+    <div id="grid" class="grid" tabindex="0"></div>
+  </section>
+</main>
+
+<dialog id="picker" class="picker">
+  <div class="picker-head">
+    <div>
+      <div id="picker-title" class="picker-title"></div>
+      <div class="hint muted">Click an item to check/uncheck · Shift+click = range · Ctrl+A = all</div>
+    </div>
+    <label class="select-all"><input type="checkbox" id="picker-all"> All</label>
+    <span id="picker-count" class="muted"></span>
+    <button id="picker-done" type="button" class="primary">Done</button>
+  </div>
+  <div id="picker-grid" class="grid photos" tabindex="0"></div>
+</dialog>
+
+<dialog id="settings" class="picker settings">
+  <div class="picker-head">
+    <div>
+      <div class="picker-title">Accounts</div>
+      <div class="hint muted">
+        Sign in on the platform's login page in your browser, then click <b>Read from browser</b>: the app copies
+        that browser's login cookies into its own <code>cookies/</code> folder. They give full access to the account,
+        so keep that folder private. Mass downloading can get an account rate-limited; a secondary account is safer.
+      </div>
+    </div>
+    <button id="settings-close" type="button" class="primary">Close</button>
+  </div>
+  <div id="settings-list" class="settings-list"></div>
+</dialog>
+
+<dialog id="updates" class="picker settings">
+  <div class="picker-head">
+    <div>
+      <div class="picker-title">Updates <span id="app-version" class="muted"></span></div>
+      <div class="hint muted">
+        gallery-dl and yt-dlp do the actual downloading. Platforms change often and new versions fix what breaks.
+        Each update is tested against this app before it's used, and <b>Revert</b> goes back to the version before it.
+      </div>
+    </div>
+    <button id="updates-check" type="button">Check now</button>
+    <button id="updates-close" type="button" class="primary">Close</button>
+  </div>
+  <div id="updates-list" class="settings-list"></div>
+  <div id="updates-restart" class="restart-bar" hidden>
+    <span>Restart the app to start using the new versions.</span>
+    <button id="restart-now" type="button" class="primary">Restart now</button>
+  </div>
+</dialog>
+
+<div id="job" class="job" hidden>
+  <div class="job-row">
+    <div class="job-text">
+      <b id="job-title"></b>
+      <span id="job-detail" class="muted"></span>
+    </div>
+    <button id="job-cancel" type="button">Cancel</button>
+    <button id="job-open" type="button">Open folder</button>
+    <button id="job-close" type="button" hidden>Close</button>
+  </div>
+  <div class="bar"><div id="job-bar"></div></div>
+  <div id="job-files" class="job-files"></div>
+  <div id="job-current" class="job-current muted"></div>
+  <details id="job-errors" hidden><summary></summary><ul></ul></details>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

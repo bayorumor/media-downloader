@@ -1,0 +1,26 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Build output
+/build/
+/dist/
+android/build/
+android/app/build/
+android/.gradle/
+android/local.properties
+*.apk
+*.log
+
+# Signing keys never belong in the repository
+*.jks
+*.keystore
+
+# Personal data the app writes when run from source
+/cookies/
+/downloads/
+/packages/
+/window/
+/.cache/
+/settings.json

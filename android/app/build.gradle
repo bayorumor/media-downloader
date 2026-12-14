@@ -1,0 +1,83 @@
+plugins {
+    id 'com.android.application'
+    id 'com.chaquo.python'
+}
+
+// The version comes from app/version.py, the one place it's bumped.
+// versionCode has to go up with every release, so it's made from the parts.
+def appVersion = (file('../../app/version.py').text =~ /APP_VERSION = "([\d.]+)"/)[0][1]
+def (major, minor, patch) = appVersion.tokenize('.').collect { it as int }
+
+// Phones are arm64; add x86_64 for an emulator: -Pabis=arm64-v8a,x86_64
+def abis = (project.findProperty('abis') ?: 'arm64-v8a').split(',')
+
+// The release key stays outside the repository (see README).
+def keystore = System.getenv('ANDROID_KEYSTORE_PATH')
+
+android {
+    namespace 'io.github.bayorumor.mediadownloader'
+    compileSdk 36
+
+    defaultConfig {
+        // The app's permanent identity; changing it makes a different app.
+        applicationId 'io.github.bayorumor.mediadownloader'
+        // Android 11+: files can go straight into Download/ without permission.
+        minSdk 30
+        targetSdk 36
+        versionCode major * 10000 + minor * 100 + patch
+        versionName appVersion
+        ndk {
+            abiFilters(*abis)
+        }
+    }
+
+    signingConfigs {
+        release {
+            if (keystore) {
+                storeFile file(keystore)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (keystore) signingConfig signingConfigs.release
+        }
+    }
+
+    sourceSets {
+        main {
+            // The web UI, copied from app/static by copyWeb below.
+            assets.srcDirs = ['build/generated/web']
+        }
+    }
+}
+
+// The same Python code as the desktop app.
+chaquopy {
+    defaultConfig {
+        version '3.14'
+        if (System.getenv('BUILD_PYTHON')) {
+            buildPython System.getenv('BUILD_PYTHON')
+        }
+        pip {
+            install '-r', '../../requirements.txt'
+        }
+    }
+    sourceSets {
+        main {
+            srcDir '../../app'
+            exclude 'static/**', 'launcher.py', '**/__pycache__/**'
+        }
+    }
+}
+
+def copyWeb = tasks.register('copyWeb', Sync) {
+    from '../../app/static'
+    into 'build/generated/web/static'
+}
+preBuild.dependsOn copyWeb
