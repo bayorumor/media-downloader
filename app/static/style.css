@@ -62,13 +62,13 @@ button.link {
   padding: 0 4px;
 }
 
-input[type="text"], .dest {
+input[type="text"], textarea#url, .dest {
   border: 1px solid var(--line);
   background: var(--panel);
   border-radius: 8px;
   padding: 8px 12px;
 }
-input[type="text"]:focus, .dest:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+input[type="text"]:focus, textarea#url:focus, .dest:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
 input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
 
 .muted { color: var(--muted); }
@@ -84,7 +84,24 @@ input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px;
   padding: 12px 20px;
 }
 .scan { display: flex; gap: 8px; max-width: 1100px; margin: 0 auto; }
-.scan input { flex: 1; min-width: 0; padding: 10px 14px; font-size: 15px; }
+.scan input, .scan textarea { flex: 1; min-width: 0; padding: 10px 14px; font-size: 15px; }
+.scan textarea {
+  resize: none;
+  font-family: inherit;
+  line-height: 1.35;
+  min-height: 44px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+.link-hint { max-width: 1100px; margin: 6px auto 0; }
+.failed-links {
+  max-width: 1100px;
+  margin: 8px auto 0;
+  font-size: 13px;
+}
+.failed-links summary { color: var(--danger); cursor: pointer; }
+.failed-links ul { margin: 6px 0 0; padding-left: 18px; max-height: 160px; overflow: auto; }
+.failed-links li { margin-bottom: 4px; overflow-wrap: anywhere; }
 .scan select, .platform-actions select {
   border: 1px solid var(--line);
   background: var(--panel);
@@ -516,7 +533,7 @@ body.android .android-only { display: list-item; }
   #open-updates, #quit-app { order: 2; }
   .scan button { padding: 8px 11px; }
   .scan::after { content: ""; order: 3; flex-basis: 100%; }
-  .scan input#url { order: 4; flex: 1 1 0; }
+  .scan #url { order: 4; flex: 1 1 0; }
   #scan-btn { order: 5; }
   .banner { margin: 8px 12px 0; }
   main { padding: 12px 12px 190px; }

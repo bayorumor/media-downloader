@@ -75,6 +75,10 @@ cd android
 
 The Python code in `app/` is shared with the desktop app (run by [Chaquopy](https://chaquo.com/chaquopy/)); `android/` holds the window, the login screen, the download service and the video/audio muxer.
 
+## Many links at once
+
+Paste (or share) several links in **Link** mode, for example a whole chat message or a list with one link per line. Every link in the text is found, repeats are dropped and other words are ignored. They are read into one list with everything already selected, so one **Download** gets them all. A link that can't be read (deleted, private, needs a login) is listed under the grid with the reason and doesn't stop the others. The limit is 300 links at a time; **Enter** scans, **Shift+Enter** adds a line.
+
 ## File shares (Gofile)
 
 Paste a `gofile.io/d/…` link in **Link** mode. A locked share asks for its password (used for that scan only, never stored). No premium account is needed; the app uses a temporary guest account.

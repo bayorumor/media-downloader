@@ -9,6 +9,8 @@ const els = {
   scanBtn: $('#scan-btn'),
   status: $('#status'),
   statusText: $('#status-text'),
+  linkHint: $('#link-hint'),
+  failedLinks: $('#failed-links'),
   spinner: $('#spinner'),
   stopScan: $('#stop-scan'),
   passwordForm: $('#password-form'),
@@ -435,6 +437,34 @@ function updatePlaceholder() {
 
 els.section.addEventListener('change', () => storage('section', els.section.value));
 
+/* The link box grows with what's pasted, and says how many links it holds. */
+const LINK = /(?:https?:\/\/|www\.)[^\s<>"'\u3000]+/gi;
+
+function countLinks(text) {
+  const found = new Set((text.match(LINK) || []).map((l) => l.replace(/[.,;:!?)\]}>]+$/, '')));
+  return found.size;
+}
+
+function fitUrl() {
+  els.url.style.height = 'auto';
+  els.url.style.height = `${Math.min(els.url.scrollHeight, 180)}px`;
+  const links = countLinks(els.url.value);
+  els.linkHint.hidden = links < 2;
+  if (links >= 2) {
+    els.linkHint.textContent =
+      `${links} links found: they're read together into one list` +
+      (els.platform.value === 'auto' ? '.' : ' (the platform choice is ignored).');
+  }
+}
+
+els.url.addEventListener('input', fitUrl);
+els.url.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    els.form.requestSubmit();
+  }
+});
+
 els.platform.addEventListener('change', () => {
   storage('platform', els.platform.value);
   updatePlaceholder();
@@ -490,6 +520,7 @@ function resetResult() {
   state.children.clear();
   state.under.clear();
   els.crumbs.hidden = true;
+  els.failedLinks.hidden = true;
   state.postById.clear();
   state.mediaByKey.clear();
   state.sizes.clear();
@@ -540,8 +571,19 @@ function setStatus(text, status) {
   layout();
 }
 
+function renderFailedLinks(data) {
+  const failed = data.failed_links || [];
+  els.failedLinks.hidden = !failed.length;
+  if (!failed.length) return;
+  els.failedLinks.querySelector('summary').textContent =
+    `${plural(failed.length, 'link')} couldn't be read`;
+  els.failedLinks.querySelector('ul').replaceChildren(...failed.map((item) =>
+    h('li', {}, h('b', { text: item.url }), ` — ${item.error}`)));
+}
+
 function applyScan(data) {
   state.data = data;
+  renderFailedLinks(data);
   state.postById = new Map(data.posts.map((p) => [p.id, p]));
   state.mediaByKey = new Map(data.posts.flatMap((p) => p.media.map((m) => [m.key, m])));
   if (data.avatar) {
@@ -567,6 +609,11 @@ function applyScan(data) {
     state.cards.clear();
     els.grid.replaceChildren();
     mainSelection.reset();
+  }
+  // Links the user pasted are what they want: start with everything chosen.
+  if (data.bulk && done && !state.defaultsApplied && mode === 'posts') {
+    state.defaultsApplied = true;
+    data.posts.forEach((post) => state.selected.add(post.id));
   }
   // A single post is what the user asked for, so start with all of it chosen.
   if (single && !state.defaultsApplied) {
@@ -1440,7 +1487,8 @@ window.appShare = (text) => {
   for (const dialog of [els.picker, els.settings, els.updates]) if (dialog.open) dialog.close();
   els.platform.value = 'auto';
   updatePlaceholder();
-  els.url.value = (text.match(/https?:\/\/\S+/) || [text])[0];
+  els.url.value = (text.match(/https?:\/\/\S+/g) || [text]).join('\n');
+  fitUrl();
   els.password.value = '';
   startScan();
 };

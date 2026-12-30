@@ -25,7 +25,8 @@
       <option value="stories">Stories</option>
       <option value="tagged">Tagged</option>
     </select>
-    <input id="url" type="text" required>
+    <textarea id="url" rows="1" required spellcheck="false" autocapitalize="off"
+              enterkeyhint="go"></textarea>
     <button id="scan-btn" type="submit" class="primary">Scan</button>
     <button id="open-settings" type="button" title="Log in with cookies">Accounts</button>
     <button id="open-updates" type="button" title="Update gallery-dl and yt-dlp">Updates<span id="updates-dot" class="dot" hidden></span></button>
@@ -36,6 +37,11 @@
     <span id="status-text"></span>
     <button id="stop-scan" type="button" class="link">Stop</button>
   </div>
+  <div id="link-hint" class="hint muted link-hint" hidden></div>
+  <details id="failed-links" class="failed-links" hidden>
+    <summary></summary>
+    <ul></ul>
+  </details>
   <form id="password-form" class="password" autocomplete="off" hidden>
     <input id="password" type="password" placeholder="Folder password" spellcheck="false">
     <button id="unlock" type="submit" class="primary">Unlock</button>

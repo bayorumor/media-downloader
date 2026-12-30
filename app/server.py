@@ -154,14 +154,23 @@ def start_scan():
     text = str(request.json.get("url") or "").strip()
     if not text:
         return {"error": "Enter a link or a username"}, 400
+    links = scanner.find_links(text)
+    if len(links) > scanner.MAX_LINKS:
+        return {"error": f"That's {len(links)} links; the limit is "
+                         f"{scanner.MAX_LINKS} at a time."}, 400
+    if links:
+        # A pasted chat message or list: the links are what counts.
+        text = links[0]
     try:
         url, platform, username = scanner.resolve_input(
-            text, str(request.json.get("platform") or "auto"),
+            text, "auto" if len(links) > 1 else
+            str(request.json.get("platform") or "auto"),
             str(request.json.get("section") or "posts"))
     except ValueError as exc:
         return {"error": str(exc)}, 400
     password = str(request.json.get("password") or "") or None
-    scan = scanner.Scan(url, platform, username, password)
+    scan = scanner.Scan(url, platform, username, password,
+                        links if len(links) > 1 else None)
     _prune(scans, lambda s: s.status != "running")
     scans[scan.id] = scan
     threading.Thread(target=scanner.run_scan, args=(scan,),

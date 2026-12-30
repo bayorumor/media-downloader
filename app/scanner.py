@@ -35,6 +35,22 @@ MAX_PROFILE_ATTEMPTS = 4
 
 AUTH_WORDS = ("login", "log in", "authenticat", "unauthorized")
 
+MAX_LINKS = 300
+URL = re.compile(r"(?:https?://|www\.)[^\s<>\"'\u3000]+", re.I)
+
+
+def find_links(text):
+    """Every link in some pasted text, in order and without repeats: a
+    chat message or a list of links works as well as a single link."""
+    links = []
+    for found in URL.findall(text or ""):
+        link = found.rstrip(".,;:!?)]}>")
+        if link.lower().startswith("www."):
+            link = "https://" + link
+        if link not in links:
+            links.append(link)
+    return links
+
 _current = threading.local()
 
 
@@ -115,9 +131,12 @@ class Post:
 
 
 class Scan:
-    def __init__(self, url, platform=None, username=None, password=None):
+    def __init__(self, url, platform=None, username=None, password=None,
+                 urls=None):
         self.id = uuid.uuid4().hex[:12]
         self.url = url
+        self.urls = urls or [url]   # several when a list of links was pasted
+        self.failed_links = []      # [{"url", "error"}] for links that failed
         self.username = username    # set when scanning a profile by name
         self.password = password    # for password-protected folders (Gofile)
         self.needs_password = False
@@ -187,6 +206,8 @@ class Scan:
                 "message": self.message,
                 "error": self.error,
                 "needs_password": self.needs_password,
+                "bulk": len(self.urls) > 1,
+                "failed_links": list(self.failed_links),
                 "platform": self.platform,
                 "tree": self.platform == "gofile",
                 "profile": self.profile,
@@ -199,33 +220,24 @@ class Scan:
 def run_scan(scan):
     _current.scan = scan
     try:
-        ex = extractor.find(scan.url)
-        if ex is None:
-            raise ValueError("This link isn't recognized: the platform isn't "
-                             "supported by gallery-dl, or the link is wrong.")
-        scan.platform = ex.category
-        if scan.password:
-            # Read by the extractor (and its subfolders) while it runs.
-            gdl_config.set(("extractor", ex.category), "password",
-                           scan.password)
-        if ex.category == "tiktok" and ex.subcategory in ("user", "posts"):
-            scan_tiktok_profile(scan, scan.username or ex.groups[0])
-        elif scan.username or _profile_link(ex):
-            scan.username = scan.username or ex.groups[0]
-            scan_profile(scan)
+        bulk = len(scan.urls) > 1
+        if bulk:
+            scan_links(scan)
         else:
-            scan.message = "Reading link…"
-            scan_generic(scan, ex)
+            scan_one(scan)
 
         if scan.cancelled:
             scan.status = "cancelled"
             scan.message = "Scan stopped."
         elif not scan.posts and not scan.avatar:
             scan.status = "error"
-            scan.error = _explain(scan, None)
+            scan.error = _failed_summary(scan) if bulk \
+                else _explain(scan, None)
         else:
             scan.status = "done"
-            if scan.platform == "gofile":
+            if bulk:
+                scan.message = _links_summary(scan)
+            elif scan.platform == "gofile":
                 scan.message = _folder_summary(scan)
             elif not (scan.profile and scan.profile.get("missing")):
                 scan.message = (f"Found {len(scan.posts)} post"
@@ -241,6 +253,69 @@ def run_scan(scan):
         _current.scan = None
         with scan.lock:
             scan.version += 1
+
+
+def scan_one(scan):
+    ex = extractor.find(scan.url)
+    if ex is None:
+        raise ValueError("This link isn't recognized: the platform isn't "
+                         "supported by gallery-dl, or the link is wrong.")
+    scan.platform = ex.category
+    if scan.password:
+        # Read by the extractor (and its subfolders) while it runs.
+        gdl_config.set(("extractor", ex.category), "password", scan.password)
+    if ex.category == "tiktok" and ex.subcategory in ("user", "posts"):
+        scan_tiktok_profile(scan, scan.username or ex.groups[0])
+    elif scan.username or _profile_link(ex):
+        scan.username = scan.username or ex.groups[0]
+        scan_profile(scan)
+    else:
+        scan.message = "Reading link…"
+        scan_generic(scan, ex)
+
+
+def scan_links(scan):
+    """Several links into one result: each link's posts join the same grid,
+    and a link that fails is listed instead of stopping the others."""
+    total = len(scan.urls)
+    for number, url in enumerate(scan.urls, 1):
+        if scan.cancelled:
+            return
+        scan.message = f"Reading link {number} of {total}…"
+        scan.last_error = None
+        scan.platform = None
+        before = len(scan.media)
+        try:
+            ex = extractor.find(url)
+            if ex is None:
+                raise ValueError("Not a link gallery-dl recognizes.")
+            scan.platform = ex.category
+            scan_generic(scan, ex)
+            if len(scan.media) == before:
+                raise ValueError("No media found there.")
+        except Exception as exc:
+            log.warning("link failed: %s (%s: %s)", url,
+                        exc.__class__.__name__, exc)
+            with scan.lock:
+                scan.failed_links.append(
+                    {"url": url, "error": _explain(scan, exc) or str(exc)})
+                scan.version += 1
+    scan.platform = "links"
+
+
+def _links_summary(scan):
+    posts = len(scan.posts)
+    text = (f"Found {posts} post{'' if posts == 1 else 's'} "
+            f"in {len(scan.urls) - len(scan.failed_links)} of "
+            f"{len(scan.urls)} links.")
+    if scan.failed_links:
+        text += f" {len(scan.failed_links)} couldn't be read: see below."
+    return text
+
+
+def _failed_summary(scan):
+    first = scan.failed_links[0]["error"] if scan.failed_links else ""
+    return f"None of the {len(scan.urls)} links could be read. {first}".strip()
 
 
 def _folder_summary(scan):
@@ -277,6 +352,9 @@ def _explain(scan, exc):
         return ("Wrong password. Check it and try again." if scan.password
                 else "This folder is password-protected. Enter its password "
                      "below.")
+    if isinstance(exc, exception.NotFoundError) or \
+            getattr(exc, "status", 0) == 404:
+        return "Not found: it may have been deleted, or the link is wrong."
     if not auth and exc is not None:
         return detail
 
